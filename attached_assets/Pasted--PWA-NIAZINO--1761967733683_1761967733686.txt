@@ -1,0 +1,194 @@
+[هدف کلی]
+تو قرار است یک وب‌اپلیکیشن پیشرفته، PWA، شبیه به «دیوار» بسازی با نام پروژه: "NIAZINO". اپ باید:
+- PWA قابل نصب روی موبایل/دسکتاپ (Android, iOS via WebAPK/standalone, desktop install).
+- UI/UX مدرن، ریسپانسیو، سریع (Core Web Vitals عالی).
+- چت بلادرنگ کاربر-به-کاربر برای هر آگهی.
+- سیستم انتشار آگهی پیچیده و سئو-محور (رتبه‌بندی آگهی با سیگنال‌های متعدد).
+- پنل مدیریت (Admin Dashboard) کامل: بررسی آگهی‌ها، گزارشات، ابزارهای مدریت کاربران/تقلب/محتوا.
+- مقیاس‌پذیر، امن، قابل مونیتورینگ، و آماده گسترش با میکروسرویس‌ها.
+- پشتیبانی از فارسی و انگلیسی (i18n)، RTL برای فارسی.
+- خروجی آماده برای deployment در VPS/Cloud و Kubernetes.
+
+[معماری و زبان‌ها — تصمیم قطعی]
+- Frontend: **Next.js (React) + TypeScript**. استفاده از SSR/SSG و ISR برای SEO. PWA manifest + Service Worker (Workbox).
+- Styling: **Tailwind CSS** + CSS variables برای تمینگ و dark mode.
+- Mobile: از همان Next.js PWA برای وب، و در آینده React Native / Expo یا Tauri برای بومی.
+- Backend (Monolith → Microservices-ready): **Node.js + NestJS + TypeScript** برای ساختار سازمان‌یافته. جدا کردن سرویس‌ها به microservices زمانی که لازم شد.
+- Database: **PostgreSQL** (primary relational) + **Redis** (caching, sessions, pub/sub) + **Elasticsearch** یا **Meilisearch** (جستجوی متن کامل، فیلترها، مرتب‌سازی).
+- Async workers: **BullMQ** (روی Redis) یا **RabbitMQ** برای پردازش تصاویر، نوتیف، ارسال ایمیل، ایندکس کردن آگهی.
+- AI / Recommendation microservice: **Python (FastAPI)** با مدل‌های ساده توصیه‌گر و پردازش متن (یا اتصال به سرویس ML).
+- File storage: **S3-compatible (MinIO یا AWS S3)** + CDN (Cloudflare / CloudFront).
+- Realtime chat: **WebSocket / Socket.IO** (NestJS gateway) یا **Postgres + pg_notify** برای مقیاس کوچک و Socket cluster/Redis adapter برای مقیاس.
+- Auth: **OAuth2 / OpenID Connect** برای social login و رمزنگاری JWT (refresh token via httpOnly cookies). MFA optional.
+
+[قابلیت‌ها (فهرست و شرح)]
+1. کاربران:
+   - ثبت‌نام با شماره موبایل (OTP), ایمیل، و شبکه‌های اجتماعی.
+   - پروفایل کاربر، اعتبارسنجی (KYC) در آینده.
+   - مدیریت اعلان‌ها (Push Notifications PWA + Mobile).
+
+2. آگهی‌ها:
+   - ایجاد آگهی با چند تصویر/ویدیو، دسته‌بندی درختی، مشخصات (attribute-based).
+   - وضعیت آگهی: draft, published, pending_review, archived, sold.
+   - قیمت قابل مذاکره/ثابت، برچسب‌های فوری/ویژه (paid boosts).
+   - ویرایش، گزارش تخلف، حذف، ری‌پابلیش خودکار.
+
+3. جستجو & فیلتر:
+   - ایندکس کامل متن با Elasticsearch/Meilisearch.
+   - فیلترها: موقعیت (geo), دسته، قیمت، وضعیت، تاریخ انتشار، کلیدواژه.
+   - رتبه‌بندی ترکیبی: (relevance * w1) + (recency * w2) + (boost_paid * w3) + (user_trust_score * w4) + (CTR_prediction * w5).
+   - قابلیت‌های پیشرفته: fuzzy search، autocomplete، typo-tolerance، suggest queries.
+
+4. چت بلادرنگ:
+   - Threaded chat per listing، پیام‌های چندرسانه‌ای، read receipts، delivery receipts.
+   - Rate-limiting برای جلوگیری از spam، قابلیت بلاک/گزارش.
+   - تاریخچه پیام امن، رمزنگاری در انتقال (TLS).
+
+5. سئو و اشتراک‌گذاری:
+   - SSR برای صفحات لیست و آگهی (Next.js getServerSideProps / ISR).
+   - structured data (schema.org/Offer, BreadcrumbList), Open Graph, Twitter Cards.
+   - sitemap.xml و robots.txt خودکار، canonical tags، hreflang برای چندزبانگی.
+
+6. پنل مدیریت:
+   - داشبورد KPIs (DAU, MAU, CR, AvgTimeToSell).
+   - مدیریت کاربران، آگهی‌ها، پرداخت‌ها، تخلفات، گزارشات خودکار.
+   - سیستم workflow برای review (human-in-loop), bulk actions.
+   - ابزار BI ساده (export CSV, basic charts)؛ امکان اتصال به BI خارجي.
+
+7. پرداخت و درآمد:
+   - درگاه‌های پرداخت (محلی + Stripe/PayPal در آینده).
+   - امکانات paid boosts، promoted listings، subscription plans.
+   - صورتحساب، فاکتور، گزارش درآمد.
+
+8. امنیت و احتیاط:
+   - Rate limiting, IP throttling, WAF تنظیمی.
+   - CSP headers, HSTS, secure cookies.
+   - بررسی محتوا با ترکیب rule-based + ML moderation (NSFW detection, fraud detection).
+   - Logging (structured JSON) و monitoring.
+
+[دیتابیس — اسکیمای پیشنهادی مهم]
+- users (id, phone, email, name, hashed_password, role, trust_score, created_at, verified_at, profile_meta JSON)
+- listings (id, user_id, title, slug, description, price, currency, category_id, attributes JSONB, location GEOGRAPHY/point, status, boost_level, views_count, created_at, updated_at)
+- listing_images (id, listing_id, url, width, height, blurhash, mime, created_at)
+- messages (id, thread_id, sender_id, receiver_id, listing_id, body, attachments JSONB, read_at, created_at)
+- threads (id, listing_id, participants JSONB, last_message_at)
+- categories (id, parent_id, name, slug, attributes_schema JSONB)
+- boosts/payments/subscriptions tables
+- search_index (managed by ES/Meili)
+- audits/logs tables
+
+[API design — نمونه endpoint های کلیدی]
+- POST /api/v1/auth/otp-request {phone} -> 200
+- POST /api/v1/auth/otp-verify {phone, otp} -> {access_token, refresh_token}
+- GET /api/v1/listings?query=&category=&lat=&lng=&radius=&sort=&page=
+- GET /api/v1/listings/{id}
+- POST /api/v1/listings {auth} -> create listing (multipart for images)
+- PUT /api/v1/listings/{id}
+- POST /api/v1/listings/{id}/boost
+- POST /api/v1/threads {listing_id, target_user_id} -> create chat thread
+- WS /ws/chat -> socket.io namespace for real-time
+
+[پرسش رتبه‌بندی / الگوریتم جستجو]
+- طراحی یک scoring function در index-time و query-time:
+  - index-time: store `published_at`, `boost_score`, `seller_trust`, `price_range_bucket`, `category_vector`
+  - query-time: compute score = α * text_relevance + β * normalized_recency + γ * paid_boost + δ * seller_trust + ε * personalization_score
+- personalization_score بر اساس history, clicks, saves و location.
+- جمع‌آوری سیگنال‌ها: impressions, clicks, contact_initiations, conversions -> برای یادگیری رتبه‌بندی (learning-to-rank).
+
+[PWA specifics]
+- create `manifest.json`, icons (multiple sizes), theme_color.
+- ServiceWorker via Workbox:
+  - Cache-first for static assets, network-first for listings pages with stale-while-revalidate.
+  - Background sync for offline composed listings & messages.
+  - Push notifications: VAPID keys + subscription endpoint.
+
+[CI/CD, infra, deployment]
+- Dockerize each service (frontend, backend, worker, search).
+- Dev: Docker Compose for local.
+- Prod: Kubernetes manifests (deployments, services, ingress), Helm charts optional.
+- Terraform scripts for infra (VPC, managed DB, s3, load balancer) — provide templates.
+- GitHub Actions pipelines:
+  - on PR: lint (ESLint/TSLint), typecheck, unit tests.
+  - on merge to main: build Docker images, push to registry, deploy to k8s via kubectl/helm.
+- Blue/Green or Canary deployments.
+
+[Observability & Ops]
+- Logging: structured JSON to stdout -> Log aggregators (ELK or Loki + Grafana).
+- Metrics: Prometheus + Grafana (request latency, error rate, queue length).
+- Tracing: OpenTelemetry + Jaeger.
+- Alerts: CPU, error-rate, long queue times.
+
+[Testing & Quality]
+- Unit tests: Jest (backend + frontend).
+- E2E tests: Playwright / Cypress (flows: post listing, purchase boost, chat).
+- Load testing: k6 or Locust (simulate peak traffic).
+- Security tests: Snyk/Dependabot, static analysis, SAST, pen-test checklist.
+
+[Dev experience & docs]
+- Monorepo (Nx or Turborepo) or multi-repo with shared packages (types, utils).
+- Storybook for UI components.
+- Automated code formatting (Prettier), linting, commit hooks (husky).
+- API docs: OpenAPI/Swagger auto-generated.
+- README with run instructions, and a "Run locally" script.
+
+[Deliverables از ایجنت]
+1. scaffold پروژه با فایل‌ها و ساختار فولدرها (frontend/, backend/, workers/, infra/).
+2. docker-compose.yml برای dev.
+3. نمونه Dockerfiles و Kubernetes manifests (deployment + service + ingress).
+4. نمونه Terraform / cloudformation templates برای infra.
+5. نمونه پیاده‌سازی endpoints اولیه (auth, create listing, list items, chat WS).
+6. نمونه پنل ساده Admin (React + Ant Design یا shadcn/ui).
+7. اسکریپت seed DB با برخی داده‌ها برای تست.
+8. تست unit و E2E ابتدایی.
+9. مستندات کامل راه‌اندازی و deploy.
+10. checklist امنیت و production hardening.
+
+[Guidelines for code style & practices]
+- TypeScript strict mode.
+- Clear separation of concerns (controllers/services/repositories).
+- Use ORM (Prisma یا TypeORM) با migrations قابل کنترل.
+- Use transactions where needed.
+- Handle pagination (cursor-based) for feeds.
+- Respect GDPR-like privacy (anonymize phone in logs, PII protection).
+
+[Performance & scaling tips]
+- Use CDN for images; lazy-load images; use responsive srcset and webp/avif.
+- Use DB connection pooling; read replicas for heavy reads.
+- Cache hot queries in Redis.
+- Pre-generate popular pages with ISR in Next.js.
+
+[Security checklist]
+- Sanitize user inputs.
+- Rate limit API endpoints (IP & user).
+- Validate uploads (type, size), scan for malware.
+- Use signed URLs for private files.
+- Rotate keys and store secrets via Vault/Secrets Manager.
+
+[Analytics & growth]
+- Track events (impression, click, contact) — use these to compute ranking signals.
+- Integrate A/B testing (feature flags).
+- Referral & invite system, push campaigns.
+
+[افزودنی‌های آینده‌نگر]
+- conversational AI assistant for drafting ad text.
+- image auto-tagging and object recognition.
+- progressive seller verification (KYC integration).
+- marketplace insights dashboard with ML predictions.
+
+[نکات اجرایی نهایی — چک‌لیست کوتاه برای ایجنت]
+1. scaffold with monorepo (turborepo) + Next.js app + NestJS app.
+2. setup PostgreSQL + Redis locally via docker-compose.
+3. setup ES/Meili container and index sample data.
+4. implement auth + listing CRUD + image upload to S3/minio (with background thumbnailing).
+5. implement Socket.IO gateway and basic chat UI.
+6. implement search integration and ranking heuristic.
+7. create PWA manifest & service worker.
+8. create admin panel with essential actions.
+9. write CI pipeline and k8s manifests.
+10. produce deployment guide and runbook.
+
+[پایان پرامپت — خروجی مورد انتظار]
+- یک repo کامل با README دقیق، docker-compose، نمونه مهاجرت‌ها، sample env files، و دستورالعمل deploy.
+- کد قابل run شدن برای تست محلی و یک طرح برای production deployment در k8s.
+
+در پاسخ، لطفاً تمام فایل‌های نمونه، دستورات CLI لازم، نمونه ENV variables، و یک roadmap زمانی پیشنهادی برای MVP (3 ماه با تیم 3 توسعه‌دهنده یا 6 ماه با تیم 1-2 نفر) تولید کن.
